@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🔋 Integral - Simulador de Batería</title>
+    <link rel="stylesheet" href="../src/styles/main.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/axios/dist/axios.min.js"></script>
+</head>
+<body>
+    <div id="root" class="app-container">
+        <!-- Header -->
+        <header class="header">
+            <div class="header-content">
+                <div class="logo">
+                    <h1>🔋 INTEGRAL</h1>
+                    <p>Simulador de Consumo de Batería</p>
+                </div>
+                <div class="status-indicator">
+                    <span id="apiStatus" class="status-dot"></span>
+                    <span id="apiStatusText">Conectando...</span>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Container -->
+        <div class="main-container">
+            <!-- Sidebar Navigation -->
+            <aside class="sidebar">
+                <nav class="nav-menu">
+                    <button class="nav-item active" data-tab="simulator">
+                        <span class="icon">⚙️</span> Simulador
+                    </button>
+                    <button class="nav-item" data-tab="predictions">
+                        <span class="icon">📊</span> Predicciones
+                    </button>
+                    <button class="nav-item" data-tab="training">
+                        <span class="icon">🧠</span> Entrenamiento IA
+                    </button>
+                    <button class="nav-item" data-tab="analysis">
+                        <span class="icon">📈</span> Análisis
+                    </button>
+                    <button class="nav-item" data-tab="documentation">
+                        <span class="icon">📖</span> Documentación
+                    </button>
+                </nav>
+
+                <div class="sidebar-info">
+                    <h3>Información</h3>
+                    <div class="info-item">
+                        <label>Versión:</label>
+                        <span>1.0.0</span>
+                    </div>
+                    <div class="info-item">
+                        <label>Estado:</label>
+                        <span id="modelStatus">No entrenado</span>
+                    </div>
+                </div>
+            </aside>
+
+            <!-- Content Area -->
+            <main class="content">
+                <!-- TAB 1: SIMULATOR -->
+                <section id="simulator-tab" class="tab-content active">
+                    <div class="content-header">
+                        <h2>🎮 Simulador en Tiempo Real</h2>
+                        <p>Modeliza el consumo de batería con ecuaciones diferenciales</p>
+                    </div>
+
+                    <div class="content-grid">
+                        <!-- Controls Panel -->
+                        <div class="control-panel">
+                            <h3>Parámetros de Simulación</h3>
+
+                            <div class="form-group">
+                                <label for="initialBattery">Batería Inicial (%)</label>
+                                <input type="range" id="initialBattery" min="0" max="100" value="100" class="slider">
+                                <span class="value-display" id="initialBatteryValue">100%</span>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="duration">Duración (horas)</label>
+                                <input type="range" id="duration" min="0.5" max="24" value="6" step="0.5" class="slider">
+                                <span class="value-display" id="durationValue">6 horas</span>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="usagePattern">Patrón de Uso</label>
+                                <select id="usagePattern" class="form-control">
+                                    <option value="constant">Constante (70%)</option>
+                                    <option value="variable" selected>Variable</option>
+                                    <option value="low">Bajo (20%)</option>
+                                    <option value="high">Alto (90%)</option>
+                                    <option value="burst">Ráfagas</option>
+                                </select>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="alpha">Factor α (Consumo)</label>
+                                <input type="range" id="alpha" min="0.1" max="1" step="0.1" value="0.5" class="slider">
+                                <span class="value-display" id="alphaValue">0.5</span>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="beta">Factor β (Degradación)</label>
+                                <input type="range" id="beta" min="0.0001" max="0.01" step="0.001" value="0.001" class="slider">
+                                <span class="value-display" id="betaValue">0.001</span>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="gamma">Factor γ (No-lineal)</label>
+                                <input type="range" id="gamma" min="0.1" max="1" step="0.1" value="0.3" class="slider">
+                                <span class="value-display" id="gammaValue">0.3</span>
+                            </div>
+
+                            <button id="simulateBtn" class="btn btn-primary">
+                                ▶️ Ejecutar Simulación
+                            </button>
+
+                            <button id="compareBtn" class="btn btn-secondary">
+                                🔄 Comparar Escenarios
+                            </button>
+                        </div>
+
+                        <!-- Charts and Visualization -->
+                        <div class="charts-panel">
+                            <div class="chart-container">
+                                <h3>Nivel de Batería en el Tiempo</h3>
+                                <canvas id="batteryChart"></canvas>
+                            </div>
+
+                            <div class="chart-container">
+                                <h3>Patrón de Uso</h3>
+                                <canvas id="usageChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Metrics Board -->
+                    <div class="metrics-board">
+                        <div class="metric-card">
+                            <h4>Batería Final</h4>
+                            <div class="metric-value" id="finalBattery">--</div>
+                            <p class="metric-label">%</p>
+                        </div>
+
+                        <div class="metric-card">
+                            <h4>Tiempo hasta Vacío</h4>
+                            <div class="metric-value" id="timeToEmpty">--</div>
+                            <p class="metric-label">horas</p>
+                        </div>
+
+                        <div class="metric-card">
+                            <h4>Consumo Promedio</h4>
+                            <div class="metric-value" id="avgConsumption">--</div>
+                            <p class="metric-label">%/hora</p>
+                        </div>
+
+                        <div class="metric-card">
+                            <h4>Batería Drenada</h4>
+                            <div class="metric-value" id="drainedBattery">--</div>
+                            <p class="metric-label">%</p>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 2: PREDICTIONS -->
+                <section id="predictions-tab" class="tab-content">
+                    <div class="content-header">
+                        <h2>📊 Predicción de Batería</h2>
+                        <p>Predice el estado futuro de la batería</p>
+                    </div>
+
+                    <div class="content-grid">
+                        <div class="control-panel">
+                            <h3>Parámetros de Predicción</h3>
+
+                            <div class="form-group">
+                                <label for="predCurrentBattery">Batería Actual (%)</label>
+                                <input type="range" id="predCurrentBattery" min="0" max="100" value="75" class="slider">
+                                <span class="value-display" id="predCurrentBatteryValue">75%</span>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="predUsageIntensity">Intensidad de Uso (0-1)</label>
+                                <input type="range" id="predUsageIntensity" min="0" max="1" step="0.1" value="0.6" class="slider">
+                                <span class="value-display" id="predUsageIntensityValue">0.6</span>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="predHoursAhead">Horas a Predecir</label>
+                                <input type="range" id="predHoursAhead" min="1" max="24" value="6" class="slider">
+                                <span class="value-display" id="predHoursAheadValue">6 horas</span>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="predMethod">Método de Predicción</label>
+                                <select id="predMethod" class="form-control">
+                                    <option value="mathematical">Matemático</option>
+                                    <option value="neural">Red Neuronal</option>
+                                </select>
+                            </div>
+
+                            <button id="predictBtn" class="btn btn-primary">
+                                🔮 Predecir
+                            </button>
+
+                            <button id="scenariosBtn" class="btn btn-secondary">
+                                🎯 Múltiples Escenarios
+                            </button>
+                        </div>
+
+                        <div class="charts-panel">
+                            <div class="chart-container">
+                                <h3>Predicción de Batería</h3>
+                                <canvas id="predictionChart"></canvas>
+                            </div>
+
+                            <div class="prediction-info">
+                                <h3>Resultado de Predicción</h3>
+                                <div class="info-box">
+                                    <div class="info-item">
+                                        <label>Batería Predicha:</label>
+                                        <span id="predictedBattery" class="value">--</span>
+                                    </div>
+                                    <div class="info-item">
+                                        <label>Confianza:</label>
+                                        <span id="confidence" class="value">--</span>
+                                    </div>
+                                    <div class="info-item">
+                                        <label>Recomendación:</label>
+                                        <span id="recommendation" class="value">--</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 3: TRAINING -->
+                <section id="training-tab" class="tab-content">
+                    <div class="content-header">
+                        <h2>🧠 Entrenamiento de Red Neuronal</h2>
+                        <p>Entrena la IA para ajustar parámetros del modelo</p>
+                    </div>
+
+                    <div class="training-container">
+                        <div class="training-controls">
+                            <h3>Configuración de Entrenamiento</h3>
+
+                            <div class="form-group">
+                                <label for="epochs">Épocas</label>
+                                <input type="range" id="epochs" min="10" max="200" value="50" class="slider">
+                                <span class="value-display" id="epochsValue">50</span>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="batchSize">Tamaño de Lotes</label>
+                                <input type="range" id="batchSize" min="8" max="128" step="8" value="32" class="slider">
+                                <span class="value-display" id="batchSizeValue">32</span>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="learningRate">Velocidad de Aprendizaje</label>
+                                <input type="range" id="learningRate" min="0.0001" max="0.1" step="0.001" value="0.01" class="slider">
+                                <span class="value-display" id="learningRateValue">0.01</span>
+                            </div>
+
+                            <div class="form-group">
+                                <label for="samples">Muestras de Entrenamiento</label>
+                                <input type="range" id="samples" min="100" max="10000" step="100" value="1000" class="slider">
+                                <span class="value-display" id="samplesValue">1000</span>
+                            </div>
+
+                            <button id="trainBtn" class="btn btn-success">
+                                🚀 Iniciar Entrenamiento
+                            </button>
+
+                            <button id="resetModelBtn" class="btn btn-danger">
+                                🔄 Resetear Modelo
+                            </button>
+
+                            <div id="trainingStatus" class="training-status hidden">
+                                <div class="spinner"></div>
+                                <p>Entrenando...</p>
+                            </div>
+                        </div>
+
+                        <div class="training-info">
+                            <div class="chart-container">
+                                <h3>Pérdida de Entrenamiento</h3>
+                                <canvas id="lossChart"></canvas>
+                            </div>
+
+                            <div class="stats-box">
+                                <h3>Estadísticas</h3>
+                                <div id="statsContent" class="stats-content">
+                                    <p>Sin entrenamiento</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 4: ANALYSIS -->
+                <section id="analysis-tab" class="tab-content">
+                    <div class="content-header">
+                        <h2>📈 Análisis Avanzado</h2>
+                        <p>Análisis comparativos y estadísticas</p>
+                    </div>
+
+                    <div class="analysis-container">
+                        <div class="analysis-section">
+                            <h3>Comparación de Escenarios</h3>
+                            <div id="comparisonResults" class="comparison-table">
+                                <p>Ejecuta una simulación primero</p>
+                            </div>
+                        </div>
+
+                        <div class="analysis-section">
+                            <h3>Gráficos Comparativos</h3>
+                            <div class="chart-container">
+                                <canvas id="comparisonChart"></canvas>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- TAB 5: DOCUMENTATION -->
+                <section id="documentation-tab" class="tab-content">
+                    <div class="content-header">
+                        <h2>📖 Documentación</h2>
+                        <p>Guía y referencia del proyecto</p>
+                    </div>
+
+                    <div class="documentation-content">
+                        <h3>Modelo Matemático</h3>
+                        <p>La ecuación diferencial que describe el consumo de batería es:</p>
+                        <code>dB/dt = -α·f(u) - β·B</code>
+
+                        <h3>Parámetros</h3>
+                        <ul>
+                            <li><strong>α (alpha):</strong> Factor de consumo por uso</li>
+                            <li><strong>β (beta):</strong> Factor de degradación natural</li>
+                            <li><strong>γ (gamma):</strong> Factor de no-linealidad</li>
+                        </ul>
+
+                        <h3>Función de Consumo</h3>
+                        <p>El consumo se modela con:</p>
+                        <code>f(u) = u² + 0.5·sin(u·π) + γ·u³</code>
+
+                        <h3>Métodos Numéricos</h3>
+                        <p>Se utiliza el método de Runge-Kutta de 4to orden para la integración numérica.</p>
+
+                        <h3>Red Neuronal</h3>
+                        <p>Arquitectura: 5 entradas → 32 → 16 → 8 → 3 salidas</p>
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <!-- Footer -->
+        <footer class="footer">
+            <p>🔋 Integral v1.0.0 | Modelo de Consumo de Batería con Cálculo Integral e IA</p>
+        </footer>
+    </div>
+
+    <script src="../src/App.js"></script>
+</body>
+</html>
